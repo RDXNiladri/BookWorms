@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookWorms — Library Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTHENTICATION PORTAL -->
+  <div id="auth-view" class="auth-shell">
+    <aside class="auth-brand-panel">
+      <div class="auth-brand-top">
+        <div class="brand-emblem">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            <path d="M8 7h8" />
+            <path d="M8 11h6" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-kicker">Central Digital Archives</span>
+          <h1 class="brand-title">BookWorms</h1>
+        </div>
+      </div>
+
+      <div class="auth-hero-copy">
+        <h2>Curated knowledge, effortless circulation.</h2>
+        <p>
+          Access our scholarly and literary collection, manage loans and renewals in real time, or administer the library catalog from a dedicated librarian desk.
+        </p>
+
+        <ul class="auth-feature-list">
+          <li>
+            <span class="feature-dot"></span>
+            <div>
+              <strong>Separate Member &amp; Admin Portals</strong>
+              <span>Role-isolated authentication with dedicated workflows.</span>
+            </div>
+          </li>
+          <li>
+            <span class="feature-dot"></span>
+            <div>
+              <strong>Instant Member Registration</strong>
+              <span>Sign up in seconds to receive your digital Library Card ID.</span>
+            </div>
+          </li>
+          <li>
+            <span class="feature-dot"></span>
+            <div>
+              <strong>Real-Time Catalog &amp; Circulation</strong>
+              <span>Live copy tracking, 14-day self-checkout, holds, and fine accounting.</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="auth-brand-footer">
+        <div class="catalog-pill" id="auth-catalog-summary">
+          Loading collection overview...
+        </div>
+        <button type="button" id="open-guest-catalog-btn" class="btn btn-ghost-light btn-sm">
+          Preview Public Catalog &rarr;
+        </button>
+      </div>
+    </aside>
+
+    <section class="auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist" aria-label="Authentication Mode">
+          <button
+            type="button"
+            class="auth-tab active"
+            data-auth-tab="user-login"
+            role="tab"
+            aria-selected="true"
+          >
+            User Login
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            data-auth-tab="admin-login"
+            role="tab"
+            aria-selected="false"
+          >
+            Admin Login
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            data-auth-tab="signup"
+            role="tab"
+            aria-selected="false"
+          >
+            New User Sign Up
+          </button>
+        </div>
+
+        <div id="auth-alert" class="alert hidden" role="alert"></div>
+
+        <!-- TAB 1: USER LOGIN -->
+        <form id="user-login-form" class="auth-form" autocomplete="on">
+          <div class="auth-form-header">
+            <span class="role-chip role-chip-member">Member Portal</span>
+            <h3>Welcome back, Reader</h3>
+            <p>Sign in with your email address or Library Card ID to browse and borrow books.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="user-identifier">Email or Library Card ID</label>
+            <input
+              id="user-identifier"
+              name="identifier"
+              type="text"
+              placeholder="member@bookworms.edu or LIB-2026-1001"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="user-password">Password</label>
+            <input
+              id="user-password"
+              name="password"
+              type="password"
+              placeholder="Enter your password"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Sign In as Member</button>
+
+          <p class="auth-switch-note">
+            Don't have a library card yet?
+            <button type="button" class="link-btn" data-switch-tab="signup">Create a new user account</button>
+          </p>
+        </form>
+
+        <!-- TAB 2: ADMIN LOGIN -->
+        <form id="admin-login-form" class="auth-form hidden" autocomplete="on">
+          <div class="auth-form-header">
+            <span class="role-chip role-chip-admin">Administrator Desk</span>
+            <h3>Librarian &amp; Admin Sign In</h3>
+            <p>Restricted access for catalog management, circulation desk, and member governance.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="admin-identifier">Administrator Email or ID</label>
+            <input
+              id="admin-identifier"
+              name="identifier"
+              type="text"
+              placeholder="admin@bookworms.edu or ADM-2026-0001"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="admin-password">Administrator Password</label>
+            <input
+              id="admin-password"
+              name="password"
+              type="password"
+              placeholder="Enter administrator password"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn btn-brass btn-block">Sign In to Admin Portal</button>
+        </form>
+
+        <!-- TAB 3: NEW USER SIGN UP -->
+        <form id="signup-form" class="auth-form hidden" autocomplete="on">
+          <div class="auth-form-header">
+            <span class="role-chip role-chip-signup">New Membership</span>
+            <h3>Register for a Library Card</h3>
+            <p>Create your free member account to borrow books, place holds, and track due dates.</p>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="signup-name">Full Name</label>
+              <input id="signup-name" name="full_name" type="text" placeholder="Ada Lovelace" required minlength="2" />
+            </div>
+
+            <div class="form-group">
+              <label for="signup-department">Department / Interest</label>
+              <input id="signup-department" name="department" type="text" placeholder="Mathematics, Arts, General..." />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="signup-email">Email Address</label>
+              <input id="signup-email" name="email" type="email" placeholder="ada@university.edu" required />
+            </div>
+
+            <div class="form-group">
+              <label for="signup-phone">Phone (Optional)</label>
+              <input id="signup-phone" name="phone" type="tel" placeholder="+1 (555) 000-0000" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="signup-password">Password</label>
+              <input
+                id="signup-password"
+                name="password"
+                type="password"
+                placeholder="Min. 6 characters"
+                required
+                minlength="6"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="signup-confirm">Confirm Password</label>
+              <input
+                id="signup-confirm"
+                name="confirm_password"
+                type="password"
+                placeholder="Re-enter password"
+                required
+                minlength="6"
+              />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Create Account &amp; Issue Library Card</button>
+
+          <p class="auth-switch-note">
+            Already registered?
+            <button type="button" class="link-btn" data-switch-tab="user-login">Sign in to User Login</button>
+          </p>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL (MEMBER OR ADMIN) -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-emblem brand-emblem-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="sidebar-title">BookWorms</div>
+          <div id="sidebar-portal-badge" class="sidebar-subtitle">Member Portal</div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav" aria-label="Main Navigation"></nav>
+
+      <div class="sidebar-footer">
+        <div class="user-summary-card">
+          <div id="sidebar-user-avatar" class="user-avatar">JM</div>
+          <div class="user-summary-meta">
+            <div id="sidebar-user-name" class="user-summary-name">User</div>
+            <div id="sidebar-user-card-id" class="user-summary-id">LIB-2026-0000</div>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-ghost-light btn-sm btn-block">
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Toggle Menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div>
+            <h2 id="page-title" class="page-title">Overview</h2>
+            <p id="page-subtitle" class="page-subtitle">Library workspace</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="topbar-role-pill" class="role-chip role-chip-member">Member</span>
+        </div>
+      </header>
+
+      <main id="view-content" class="view-content"></main>
+    </div>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">Details</h3>
+        <button type="button" id="modal-close-btn" class="icon-btn" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

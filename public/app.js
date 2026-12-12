@@ -8,18 +8,22 @@ const state = {
   catalogFilters: { q: '', category: 'all', availability: 'all' },
   myLoans: [],
   myReservations: [],
+  unpaidDues: 0,
+  myPaymentsData: null,
   adminDashboard: null,
   adminLoans: [],
   adminLoanFilter: { status: 'all', q: '' },
   adminMembers: [],
   adminMemberSearch: '',
   adminActivity: [],
+  adminPaymentsData: null,
 };
 
 const MEMBER_NAV = [
   { id: 'overview', label: 'Overview', subtitle: 'Your reading activity & upcoming due dates' },
   { id: 'catalog', label: 'Browse Catalog', subtitle: 'Search titles, check availability & borrow' },
   { id: 'loans', label: 'My Bookshelf', subtitle: 'Active loans, renewals, holds & history' },
+  { id: 'payments', label: 'Due Payments', subtitle: 'Settle overdue fees online to unlock book borrowing' },
   { id: 'profile', label: 'Library Card & Profile', subtitle: 'Digital card & account preferences' },
 ];
 
@@ -28,6 +32,7 @@ const ADMIN_NAV = [
   { id: 'admin-catalog', label: 'Manage Catalog', subtitle: 'Add, edit, and maintain library holdings' },
   { id: 'admin-circulation', label: 'Circulation Desk', subtitle: 'Issue books, process returns & settle fines' },
   { id: 'admin-members', label: 'Member Directory', subtitle: 'Inspect patron accounts & membership status' },
+  { id: 'admin-payments', label: 'Due Payments', subtitle: 'Monitor member dues, borrowing locks & payment settlements' },
   { id: 'admin-activity', label: 'Activity Ledger', subtitle: 'Chronological audit trail of library events' },
 ];
 
@@ -111,13 +116,15 @@ async function api(url, options = {}) {
   return data;
 }
 
-function openModal(title, htmlContent) {
+function openModal(title, htmlContent, wide = false) {
   document.getElementById('modal-title').textContent = title;
   document.getElementById('modal-body').innerHTML = htmlContent;
+  document.getElementById('modal-dialog').classList.toggle('modal-dialog-rzp', Boolean(wide));
   document.getElementById('modal-backdrop').classList.remove('hidden');
 }
 
 function closeModal() {
+  document.getElementById('modal-dialog').classList.remove('modal-dialog-rzp');
   document.getElementById('modal-backdrop').classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
 }
@@ -221,11 +228,13 @@ async function loadActiveTab() {
       else if (state.activeTab === 'admin-catalog') await renderAdminCatalog();
       else if (state.activeTab === 'admin-circulation') await renderAdminCirculation();
       else if (state.activeTab === 'admin-members') await renderAdminMembers();
+      else if (state.activeTab === 'admin-payments') await renderAdminPayments();
       else if (state.activeTab === 'admin-activity') await renderAdminActivity();
     } else {
       if (state.activeTab === 'overview') await renderMemberOverview();
       else if (state.activeTab === 'catalog') await renderMemberCatalog();
       else if (state.activeTab === 'loans') await renderMemberLoans();
+      else if (state.activeTab === 'payments') await renderMemberPayments();
       else if (state.activeTab === 'profile') renderMemberProfile();
     }
   } catch (err) {
@@ -239,20 +248,25 @@ async function renderMemberOverview() {
   const [loansData, booksData] = await Promise.all([api('/api/loans/my'), api('/api/books')]);
   state.myLoans = loansData.loans;
   state.myReservations = loansData.reservations;
+  state.unpaidDues = Number(loansData.unpaid_dues || 0);
   state.books = booksData.books;
   state.categories = booksData.categories;
 
   const activeLoans = state.myLoans.filter((l) => l.status === 'borrowed');
   const overdueLoans = activeLoans.filter((l) => l.is_overdue);
   const returnedLoans = state.myLoans.filter((l) => l.status === 'returned');
-  const totalFines = state.myLoans.reduce((sum, l) => {
-    if (l.status === 'borrowed') return sum + l.live_fine;
-    if (!l.fine_paid) return sum + l.fine_amount;
-    return sum;
-  }, 0);
+  const totalFines = state.unpaidDues;
 
   const container = document.getElementById('view-content');
   container.innerHTML = `
+    ${
+      totalFines > 0
+        ? `<div class="alert alert-error" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <span><strong>Borrowing Locked:</strong> You have <strong>₹${totalFines.toFixed(2)}</strong> in unpaid overdue dues. Pay your dues to borrow further books.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="overview-goto-payments-btn">Pay Dues Now &rarr;</button>
+          </div>`
+        : ''
+    }
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">Active Loans</div>
@@ -262,7 +276,7 @@ async function renderMemberOverview() {
       <div class="kpi-card">
         <div class="kpi-label">Overdue Items</div>
         <div class="kpi-value ${overdueLoans.length > 0 ? 'kpi-value-danger' : 'kpi-value-sage'}">${overdueLoans.length}</div>
-        <div class="kpi-meta">${overdueLoans.length > 0 ? 'Please return or renew at desk' : 'All loans in good standing'}</div>
+        <div class="kpi-meta">${overdueLoans.length > 0 ? 'Please return or settle dues' : 'All loans in good standing'}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Active Holds</div>
@@ -270,9 +284,9 @@ async function renderMemberOverview() {
         <div class="kpi-meta">Reserved out-of-stock titles</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Accrued / Unpaid Fines</div>
-        <div class="kpi-value ${totalFines > 0 ? 'kpi-value-danger' : ''}">₹${totalFines.toFixed(2)}</div>
-        <div class="kpi-meta">${returnedLoans.length} completed loans in history</div>
+        <div class="kpi-label">Unpaid Dues</div>
+        <div class="kpi-value ${totalFines > 0 ? 'kpi-value-danger' : 'kpi-value-sage'}">₹${totalFines.toFixed(2)}</div>
+        <div class="kpi-meta">${totalFines > 0 ? 'Borrowing locked until paid' : `${returnedLoans.length} completed loans in history`}</div>
       </div>
     </div>
 
@@ -334,6 +348,12 @@ async function renderMemberOverview() {
     </div>
   `;
 
+  document.getElementById('overview-goto-payments-btn')?.addEventListener('click', () => {
+    state.activeTab = 'payments';
+    renderSidebarNav();
+    loadActiveTab();
+  });
+
   document.getElementById('goto-loans-btn')?.addEventListener('click', () => {
     state.activeTab = 'loans';
     renderSidebarNav();
@@ -361,12 +381,24 @@ async function renderMemberCatalog() {
   if (state.catalogFilters.category !== 'all') params.set('category', state.catalogFilters.category);
   if (state.catalogFilters.availability !== 'all') params.set('availability', state.catalogFilters.availability);
 
-  const data = await api(`/api/books?${params.toString()}`);
+  const [data, loansData] = await Promise.all([
+    api(`/api/books?${params.toString()}`),
+    api('/api/loans/my'),
+  ]);
   state.books = data.books;
   state.categories = data.categories;
+  state.unpaidDues = Number(loansData.unpaid_dues || 0);
 
   const container = document.getElementById('view-content');
   container.innerHTML = `
+    ${
+      state.unpaidDues > 0
+        ? `<div class="alert alert-error" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <span><strong>Borrowing Locked:</strong> You owe <strong>₹${state.unpaidDues.toFixed(2)}</strong> in overdue dues. Settle your dues to borrow books.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="catalog-pay-dues-btn">Go to Due Payments &rarr;</button>
+          </div>`
+        : ''
+    }
     <div class="panel">
       <div class="toolbar" style="margin-bottom:0">
         <div class="search-controls">
@@ -423,7 +455,9 @@ async function renderMemberCatalog() {
                     <button type="button" class="btn btn-outline btn-sm" style="flex:1" data-view-book="${book.id}">Details</button>
                     ${
                       book.available_copies > 0
-                        ? `<button type="button" class="btn btn-primary btn-sm" style="flex:1" data-borrow-book="${book.id}">Borrow</button>`
+                        ? state.unpaidDues > 0
+                          ? `<button type="button" class="btn btn-brass btn-sm" style="flex:1" data-pay-dues-shortcut>Pay Dues</button>`
+                          : `<button type="button" class="btn btn-primary btn-sm" style="flex:1" data-borrow-book="${book.id}">Borrow</button>`
                         : `<button type="button" class="btn btn-brass btn-sm" style="flex:1" data-reserve-book="${book.id}">Reserve</button>`
                     }
                   </div>
@@ -435,6 +469,20 @@ async function renderMemberCatalog() {
           </div>`
     }
   `;
+
+  document.getElementById('catalog-pay-dues-btn')?.addEventListener('click', () => {
+    state.activeTab = 'payments';
+    renderSidebarNav();
+    loadActiveTab();
+  });
+
+  container.querySelectorAll('[data-pay-dues-shortcut]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeTab = 'payments';
+      renderSidebarNav();
+      loadActiveTab();
+    });
+  });
 
   const searchInput = document.getElementById('catalog-search-input');
   let searchTimer = null;
@@ -483,7 +531,11 @@ async function openBookDetailModal(bookId) {
       if (data.userHasBorrowed) {
         actionBlock = `<span class="status-badge status-borrowed">You currently have this title checked out</span>`;
       } else if (b.available_copies > 0) {
-        actionBlock = `<button type="button" class="btn btn-primary" id="modal-borrow-btn">Borrow for 14 Days</button>`;
+        if (state.unpaidDues > 0) {
+          actionBlock = `<button type="button" class="btn btn-brass" id="modal-pay-dues-btn">Pay ₹${state.unpaidDues.toFixed(2)} Dues to Borrow</button>`;
+        } else {
+          actionBlock = `<button type="button" class="btn btn-primary" id="modal-borrow-btn">Borrow for 14 Days</button>`;
+        }
       } else if (data.userHasReserved) {
         actionBlock = `<span class="status-badge status-warning">You have an active reservation on this title</span>`;
       } else {
@@ -523,6 +575,12 @@ async function openBookDetailModal(bookId) {
     document.getElementById('modal-borrow-btn')?.addEventListener('click', async () => {
       await handleBorrowBook(b.id);
       closeModal();
+    });
+    document.getElementById('modal-pay-dues-btn')?.addEventListener('click', () => {
+      closeModal();
+      state.activeTab = 'payments';
+      renderSidebarNav();
+      loadActiveTab();
     });
     document.getElementById('modal-reserve-btn')?.addEventListener('click', async () => {
       await handleReserveBook(b.id);
@@ -589,12 +647,21 @@ async function renderMemberLoans() {
   const data = await api('/api/loans/my');
   state.myLoans = data.loans;
   state.myReservations = data.reservations;
+  state.unpaidDues = Number(data.unpaid_dues || 0);
 
   const activeLoans = state.myLoans.filter((l) => l.status === 'borrowed');
   const pastLoans = state.myLoans.filter((l) => l.status === 'returned');
 
   const container = document.getElementById('view-content');
   container.innerHTML = `
+    ${
+      state.unpaidDues > 0
+        ? `<div class="alert alert-error" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <span><strong>Unpaid Dues (₹${state.unpaidDues.toFixed(2)}):</strong> Borrowing further books is disabled until your dues are cleared.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="loans-pay-dues-btn">Pay Dues Now &rarr;</button>
+          </div>`
+        : ''
+    }
     <section class="panel">
       <div class="panel-header">
         <h3>Active Borrowed Books (${activeLoans.length})</h3>
@@ -630,7 +697,13 @@ async function renderMemberLoans() {
                           ${escapeHtml(daysRemainingLabel(l.due_at))}
                         </span>
                       </td>
-                      <td>${l.live_fine > 0 ? `<strong style="color:var(--crimson-700)">₹${l.live_fine.toFixed(2)}</strong>` : '₹0.00'}</td>
+                      <td>${
+                        l.unpaid_due > 0
+                          ? `<strong style="color:var(--crimson-700)">₹${Number(l.unpaid_due).toFixed(2)}</strong>`
+                          : l.live_fine > 0
+                          ? `<span class="status-badge status-available">₹${Number(l.live_fine).toFixed(2)} (Paid)</span>`
+                          : '₹0.00'
+                      }</td>
                       <td>
                         <div class="table-actions">
                           <button type="button" class="btn btn-sage btn-xs" data-return-loan="${l.id}">Return</button>
@@ -719,7 +792,7 @@ async function renderMemberLoans() {
                       <td>
                         ${
                           l.fine_amount > 0
-                            ? `<span class="status-badge ${l.fine_paid ? 'status-available' : 'status-overdue'}">₹${Number(l.fine_amount).toFixed(2)} ${l.fine_paid ? '(Paid)' : '(Unpaid)'}</span>`
+                            ? `<span class="status-badge ${l.unpaid_due === 0 ? 'status-available' : 'status-overdue'}">₹${Number(l.fine_amount).toFixed(2)} ${l.unpaid_due === 0 ? '(Paid)' : '(Unpaid)'}</span>`
                             : '<span class="status-badge status-neutral">None</span>'
                         }
                       </td>
@@ -733,6 +806,12 @@ async function renderMemberLoans() {
       }
     </section>
   `;
+
+  document.getElementById('loans-pay-dues-btn')?.addEventListener('click', () => {
+    state.activeTab = 'payments';
+    renderSidebarNav();
+    loadActiveTab();
+  });
 
   container.querySelectorAll('[data-return-loan]').forEach((btn) => {
     btn.addEventListener('click', () => handleReturnLoan(Number(btn.dataset.returnLoan)));
@@ -751,6 +830,521 @@ async function renderMemberLoans() {
       } catch (err) {
         showToast(err.message, 'error');
       }
+    });
+  });
+}
+
+function openBookWormsCheckout({
+  amountInr,
+  memberName,
+  memberEmail,
+  cardId,
+  loanIds = [],
+  userId = null,
+  onSuccess,
+}) {
+  let activeMethod = 'card';
+
+  const methodTitles = {
+    card: 'Pay using Credit / Debit Card',
+    upi: 'Pay using UPI / QR',
+    netbanking: 'Pay using Netbanking',
+    wallet: 'Pay using Wallet',
+  };
+
+  openModal(
+    'Razorpay Checkout — BookWorms Library',
+    `
+    <div id="bw-checkout-root" class="rzp-shell">
+      <aside class="rzp-sidebar">
+        <div class="rzp-brand-row">
+          <div class="rzp-brand-logo">BW</div>
+          <div>
+            <div class="rzp-merchant-name">BookWorms Library</div>
+            <span class="rzp-trusted-badge">Razorpay Trusted Business</span>
+          </div>
+        </div>
+
+        <div class="rzp-summary-card">
+          <div class="rzp-summary-label">Total Payable</div>
+          <div class="rzp-summary-amount">₹${Number(amountInr).toFixed(2)}</div>
+          <div class="rzp-summary-user">
+            ${escapeHtml(memberName || 'Library Member')}<br/>
+            ${escapeHtml(cardId || '')}${memberEmail ? ` &bull; ${escapeHtml(memberEmail)}` : ''}
+          </div>
+        </div>
+
+        <div class="rzp-nav" role="tablist" aria-label="Payment Options">
+          <button type="button" class="rzp-nav-btn active" data-pay-method="card">
+            <strong>Card</strong>
+            <span>Visa, MasterCard, RuPay</span>
+          </button>
+          <button type="button" class="rzp-nav-btn" data-pay-method="upi">
+            <strong>UPI / QR</strong>
+            <span>GPay, PhonePe, Paytm, BHIM</span>
+          </button>
+          <button type="button" class="rzp-nav-btn" data-pay-method="netbanking">
+            <strong>Netbanking</strong>
+            <span>All Indian banks</span>
+          </button>
+          <button type="button" class="rzp-nav-btn" data-pay-method="wallet">
+            <strong>Wallet</strong>
+            <span>Amazon Pay, Mobikwik &amp; more</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="rzp-main">
+        <form id="bw-checkout-form">
+          <div id="rzp-panel-title" class="rzp-panel-title">Pay using Credit / Debit Card</div>
+
+          <div id="method-panel-card">
+            <div class="form-group">
+              <label for="chk-card-number">Card Number</label>
+              <input
+                id="chk-card-number"
+                type="text"
+                inputmode="numeric"
+                maxlength="19"
+                placeholder="4532 8910 2345 6789"
+                autocomplete="cc-number"
+                required
+              />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="chk-card-expiry">Expiry (MM/YY)</label>
+                <input
+                  id="chk-card-expiry"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="5"
+                  placeholder="08/29"
+                  autocomplete="cc-exp"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="chk-card-cvv">CVV</label>
+                <input
+                  id="chk-card-cvv"
+                  type="password"
+                  inputmode="numeric"
+                  maxlength="4"
+                  placeholder="123"
+                  autocomplete="cc-csc"
+                  required
+                />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="chk-card-name">Cardholder's Name</label>
+              <input
+                id="chk-card-name"
+                type="text"
+                value="${escapeHtml(memberName || '')}"
+                placeholder="Name on card"
+                autocomplete="cc-name"
+                required
+              />
+            </div>
+          </div>
+
+          <div id="method-panel-upi" class="hidden">
+            <div class="checkout-upi-apps">
+              <button type="button" class="checkout-app-chip active" data-upi-suffix="@okicici">Google Pay</button>
+              <button type="button" class="checkout-app-chip" data-upi-suffix="@ybl">PhonePe</button>
+              <button type="button" class="checkout-app-chip" data-upi-suffix="@paytm">Paytm</button>
+              <button type="button" class="checkout-app-chip" data-upi-suffix="@upi">BHIM UPI</button>
+            </div>
+            <div class="form-group">
+              <label for="chk-upi-id">UPI ID / VPA</label>
+              <input
+                id="chk-upi-id"
+                type="text"
+                placeholder="username@okicici"
+              />
+            </div>
+          </div>
+
+          <div id="method-panel-netbanking" class="hidden">
+            <div class="form-group">
+              <label for="chk-bank-select">Select Bank</label>
+              <select id="chk-bank-select">
+                <option value="State Bank of India">State Bank of India (SBI)</option>
+                <option value="HDFC Bank">HDFC Bank</option>
+                <option value="ICICI Bank">ICICI Bank</option>
+                <option value="Axis Bank">Axis Bank</option>
+                <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
+                <option value="Punjab National Bank">Punjab National Bank</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="method-panel-wallet" class="hidden">
+            <div class="form-group">
+              <label for="chk-wallet-select">Select Wallet</label>
+              <select id="chk-wallet-select">
+                <option value="Amazon Pay">Amazon Pay</option>
+                <option value="PhonePe Wallet">PhonePe Wallet</option>
+                <option value="Mobikwik">Mobikwik</option>
+                <option value="Freecharge">Freecharge</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="chk-error" class="alert alert-error hidden" style="margin-bottom:12px"></div>
+
+          <button type="submit" class="btn rzp-pay-btn btn-block" id="chk-submit-btn">
+            Pay ₹${Number(amountInr).toFixed(2)}
+          </button>
+
+          <div class="rzp-footer">
+            <span>256-bit TLS Encrypted</span>
+            <span class="rzp-brand-mark">Secured by Razorpay</span>
+          </div>
+        </form>
+      </div>
+    </div>
+    `,
+    true
+  );
+
+  const root = document.getElementById('bw-checkout-root');
+  const mainPane = root.querySelector('.rzp-main');
+  const form = document.getElementById('bw-checkout-form');
+  const panelTitle = document.getElementById('rzp-panel-title');
+  const errorBox = document.getElementById('chk-error');
+  const cardInput = document.getElementById('chk-card-number');
+  const expInput = document.getElementById('chk-card-expiry');
+  const cvvInput = document.getElementById('chk-card-cvv');
+  const cardNameInput = document.getElementById('chk-card-name');
+  const upiInput = document.getElementById('chk-upi-id');
+  const bankSelect = document.getElementById('chk-bank-select');
+  const walletSelect = document.getElementById('chk-wallet-select');
+
+  cardInput.addEventListener('input', () => {
+    const digits = cardInput.value.replace(/\D/g, '').slice(0, 16);
+    cardInput.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+  });
+
+  expInput.addEventListener('input', () => {
+    const digits = expInput.value.replace(/\D/g, '').slice(0, 4);
+    expInput.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+  });
+
+  cvvInput.addEventListener('input', () => {
+    cvvInput.value = cvvInput.value.replace(/\D/g, '').slice(0, 4);
+  });
+
+  const setMethodRequired = (method) => {
+    cardInput.required = method === 'card';
+    cardNameInput.required = method === 'card';
+    expInput.required = method === 'card';
+    cvvInput.required = method === 'card';
+    upiInput.required = method === 'upi';
+  };
+
+  root.querySelectorAll('[data-pay-method]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeMethod = btn.dataset.payMethod;
+      errorBox.classList.add('hidden');
+      root.querySelectorAll('[data-pay-method]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      panelTitle.textContent = methodTitles[activeMethod] || 'Complete Payment';
+      document.getElementById('method-panel-card').classList.toggle('hidden', activeMethod !== 'card');
+      document.getElementById('method-panel-upi').classList.toggle('hidden', activeMethod !== 'upi');
+      document.getElementById('method-panel-netbanking').classList.toggle('hidden', activeMethod !== 'netbanking');
+      document.getElementById('method-panel-wallet').classList.toggle('hidden', activeMethod !== 'wallet');
+      setMethodRequired(activeMethod);
+    });
+  });
+
+  root.querySelectorAll('[data-upi-suffix]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      root.querySelectorAll('[data-upi-suffix]').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      const handleBase = (upiInput.value.split('@')[0] || (memberName || 'reader').toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 20) || 'reader';
+      upiInput.value = `${handleBase}${chip.dataset.upiSuffix}`;
+    });
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.classList.add('hidden');
+
+    let summary = '';
+    if (activeMethod === 'card') {
+      const digits = cardInput.value.replace(/\D/g, '');
+      const exp = expInput.value.trim();
+      const cvv = cvvInput.value.trim();
+      if (digits.length < 12) {
+        errorBox.textContent = 'Please enter a valid card number (at least 12 digits).';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(exp)) {
+        errorBox.textContent = 'Please enter expiry in MM/YY format.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      if (cvv.length < 3) {
+        errorBox.textContent = 'Please enter a valid 3 or 4 digit CVV.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      summary = `Card ending ${digits.slice(-4)}`;
+    } else if (activeMethod === 'upi') {
+      const upiId = upiInput.value.trim();
+      if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId)) {
+        errorBox.textContent = 'Please enter a valid UPI ID (e.g. name@okicici).';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      summary = upiId;
+    } else if (activeMethod === 'netbanking') {
+      summary = bankSelect.value;
+    } else {
+      summary = walletSelect.value;
+    }
+
+    mainPane.innerHTML = `
+      <div class="checkout-processing">
+        <div class="checkout-spinner"></div>
+        <h4 style="margin-bottom:6px;color:#072654">Authorizing Payment of ₹${Number(amountInr).toFixed(2)}</h4>
+        <p style="font-size:0.86rem;color:var(--text-secondary)">Verifying transaction via Razorpay &amp; updating your library card...</p>
+      </div>
+    `;
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      const payload = {
+        method: activeMethod,
+        paymentSummary: summary,
+      };
+      if (Array.isArray(loanIds) && loanIds.length > 0) {
+        payload.loanIds = loanIds;
+      }
+      if (userId) {
+        payload.userId = userId;
+      }
+
+      const res = await api('/api/payments/process', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      const p = res.payment;
+      mainPane.innerHTML = `
+        <div class="checkout-receipt" style="padding:10px 4px">
+          <div class="checkout-check-badge">&#10003;</div>
+          <h4 style="font-size:1.2rem;color:var(--sage-700);margin-bottom:4px">Payment Successful</h4>
+          <p style="font-size:0.86rem;color:var(--text-secondary)">
+            Your dues are settled and borrowing is now unlocked.
+          </p>
+          <div class="checkout-receipt-grid">
+            <div class="checkout-receipt-row">
+              <span>Amount Paid</span>
+              <strong>₹${Number(res.settled_amount).toFixed(2)}</strong>
+            </div>
+            <div class="checkout-receipt-row">
+              <span>Payment ID</span>
+              <code>${escapeHtml(p.razorpay_payment_id)}</code>
+            </div>
+            <div class="checkout-receipt-row">
+              <span>Order ID</span>
+              <code>${escapeHtml(p.razorpay_order_id)}</code>
+            </div>
+            <div class="checkout-receipt-row">
+              <span>Method</span>
+              <span>${escapeHtml(summary)}</span>
+            </div>
+            <div class="checkout-receipt-row">
+              <span>Status</span>
+              <span class="status-badge status-available">Paid</span>
+            </div>
+          </div>
+          <button type="button" class="btn rzp-pay-btn btn-block" id="chk-done-btn">Done</button>
+        </div>
+      `;
+
+      showToast(`Payment of ₹${Number(res.settled_amount).toFixed(2)} successful!`, 'success');
+      await onSuccess();
+      document.getElementById('chk-done-btn')?.addEventListener('click', closeModal);
+    } catch (err) {
+      showToast(err.message, 'error');
+      closeModal();
+    }
+  });
+}
+
+async function renderMemberPayments() {
+  const data = await api('/api/payments/my');
+  state.myPaymentsData = data;
+  state.unpaidDues = Number(data.total_due || 0);
+
+  const totalPaid = data.payments
+    .filter((p) => p.status === 'paid')
+    .reduce((sum, p) => sum + Number(p.amount_inr || 0), 0);
+
+  const gatewayBadge = `<span class="status-badge status-available">Razorpay Checkout Active</span>`;
+
+  const container = document.getElementById('view-content');
+  container.innerHTML = `
+    ${
+      data.borrowing_blocked
+        ? `<div class="alert alert-error" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <span><strong>Borrowing Locked:</strong> You have <strong>₹${data.total_due.toFixed(2)}</strong> in overdue dues. Pay your dues below to unlock book borrowing.</span>
+          </div>`
+        : `<div class="alert alert-success">
+            <strong>Good Standing:</strong> You have zero unpaid dues and can borrow books freely from the catalog.
+          </div>`
+    }
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Unpaid Due</div>
+        <div class="kpi-value ${data.total_due > 0 ? 'kpi-value-danger' : 'kpi-value-sage'}">₹${data.total_due.toFixed(2)}</div>
+        <div class="kpi-meta">₹50.00 per started overdue week</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Borrowing Status</div>
+        <div class="kpi-value" style="font-size:1.35rem;color:${data.borrowing_blocked ? 'var(--crimson-700)' : 'var(--sage-700)'}">
+          ${data.borrowing_blocked ? 'Locked' : 'Eligible'}
+        </div>
+        <div class="kpi-meta">${data.borrowing_blocked ? 'Pay dues to unlock borrowing' : 'Up to 5 concurrent loans'}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Paid</div>
+        <div class="kpi-value">₹${totalPaid.toFixed(2)}</div>
+        <div class="kpi-meta">${data.payments.filter((p) => p.status === 'paid').length} settled transaction(s)</div>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3>Outstanding Dues (${data.dues.length})</h3>
+          ${gatewayBadge}
+        </div>
+        ${
+          data.total_due > 0
+            ? `<button type="button" class="btn btn-primary btn-sm" id="pay-all-dues-btn">Pay All Dues (₹${data.total_due.toFixed(2)}) via Razorpay</button>`
+            : ''
+        }
+      </div>
+      ${
+        data.dues.length === 0
+          ? '<div class="empty-state">You have no pending dues. Thank you for returning books on time!</div>'
+          : `<div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Loan #</th>
+                    <th>Book Title</th>
+                    <th>Due Date</th>
+                    <th>Overdue</th>
+                    <th>Total Fine</th>
+                    <th>Remaining Due</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${data.dues
+                    .map(
+                      (d) => `
+                    <tr>
+                      <td><code>#${d.id}</code></td>
+                      <td>
+                        <strong>${escapeHtml(d.title)}</strong>
+                        <div style="font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(d.author)} &bull; ${escapeHtml(d.status)}</div>
+                      </td>
+                      <td>${formatDate(d.due_at)}</td>
+                      <td><span class="status-badge status-overdue">${d.overdue_days}d overdue</span></td>
+                      <td>₹${Number(d.live_fine).toFixed(2)}</td>
+                      <td><strong style="color:var(--crimson-700)">₹${Number(d.unpaid_due).toFixed(2)}</strong></td>
+                      <td>
+                        <button type="button" class="btn btn-brass btn-xs" data-pay-loan-due="${d.id}" data-pay-loan-amount="${Number(d.unpaid_due).toFixed(2)}">Pay ₹${Number(d.unpaid_due).toFixed(2)}</button>
+                      </td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Payment History (${data.payments.length})</h3>
+      </div>
+      ${
+        data.payments.length === 0
+          ? '<div class="empty-state">No payment transactions recorded yet.</div>'
+          : `<div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order / Ref ID</th>
+                    <th>Payment ID</th>
+                    <th>Gateway</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${data.payments
+                    .map(
+                      (p) => `
+                    <tr>
+                      <td><code>${escapeHtml(p.razorpay_order_id)}</code></td>
+                      <td><code>${escapeHtml(p.razorpay_payment_id || '—')}</code></td>
+                      <td>${escapeHtml(p.gateway)}</td>
+                      <td><strong>₹${Number(p.amount_inr).toFixed(2)}</strong></td>
+                      <td>
+                        <span class="status-badge ${
+                          p.status === 'paid'
+                            ? 'status-available'
+                            : p.status === 'failed'
+                            ? 'status-overdue'
+                            : 'status-neutral'
+                        }">${escapeHtml(p.status)}</span>
+                      </td>
+                      <td>${formatDateTime(p.paid_at || p.created_at)}</td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </section>
+  `;
+
+  document.getElementById('pay-all-dues-btn')?.addEventListener('click', () => {
+    openBookWormsCheckout({
+      amountInr: data.total_due,
+      memberName: state.user.full_name,
+      memberEmail: state.user.email,
+      cardId: state.user.library_card_id,
+      onSuccess: renderMemberPayments,
+    });
+  });
+
+  container.querySelectorAll('[data-pay-loan-due]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openBookWormsCheckout({
+        amountInr: Number(btn.dataset.payLoanAmount),
+        memberName: state.user.full_name,
+        memberEmail: state.user.email,
+        cardId: state.user.library_card_id,
+        loanIds: [Number(btn.dataset.payLoanDue)],
+        onSuccess: renderMemberPayments,
+      });
     });
   });
 }
@@ -869,7 +1463,10 @@ async function renderAdminDashboard() {
       <div class="kpi-card">
         <div class="kpi-label">Overdue Loans</div>
         <div class="kpi-value ${m.overdue_loans > 0 ? 'kpi-value-danger' : 'kpi-value-sage'}">${m.overdue_loans}</div>
-        <div class="kpi-meta">₹${m.unpaid_fines.toFixed(2)} total unpaid / accrued fines (₹50/week overdue)</div>
+        <div class="kpi-meta">
+          ₹${m.unpaid_fines.toFixed(2)} unpaid dues (₹50/week) &bull;
+          <button type="button" class="link-btn" id="adm-goto-payments" style="font-size:inherit">Manage Dues &rarr;</button>
+        </div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Registered Members</div>
@@ -939,6 +1536,11 @@ async function renderAdminDashboard() {
   });
   document.getElementById('adm-goto-activity').addEventListener('click', () => {
     state.activeTab = 'admin-activity';
+    renderSidebarNav();
+    loadActiveTab();
+  });
+  document.getElementById('adm-goto-payments')?.addEventListener('click', () => {
+    state.activeTab = 'admin-payments';
     renderSidebarNav();
     loadActiveTab();
   });
@@ -1252,7 +1854,7 @@ async function renderAdminCirculation() {
                 <td>
                   ${
                     l.live_fine > 0
-                      ? `<span class="status-badge ${l.fine_paid ? 'status-available' : 'status-overdue'}">₹${Number(l.live_fine).toFixed(2)} ${l.status === 'returned' ? (l.fine_paid ? '(Paid)' : '(Unpaid)') : '(Accruing)'}</span>`
+                      ? `<span class="status-badge ${l.unpaid_due === 0 ? 'status-available' : 'status-overdue'}">₹${Number(l.live_fine).toFixed(2)} ${l.unpaid_due === 0 ? '(Paid)' : l.status === 'returned' ? '(Unpaid)' : '(Accruing)'}</span>`
                       : '₹0.00'
                   }
                 </td>
@@ -1261,8 +1863,9 @@ async function renderAdminCirculation() {
                     ${
                       l.status === 'borrowed'
                         ? `<button type="button" class="btn btn-sage btn-xs" data-adm-return="${l.id}">Mark Returned</button>
-                           <button type="button" class="btn btn-outline btn-xs" data-adm-renew="${l.id}">+7d</button>`
-                        : l.fine_amount > 0 && !l.fine_paid
+                           <button type="button" class="btn btn-outline btn-xs" data-adm-renew="${l.id}">+7d</button>
+                           ${l.unpaid_due > 0 ? `<button type="button" class="btn btn-brass btn-xs" data-adm-pay="${l.id}">Mark Paid</button>` : ''}`
+                        : l.unpaid_due > 0
                         ? `<button type="button" class="btn btn-brass btn-xs" data-adm-pay="${l.id}">Mark Paid</button>`
                         : '—'
                     }
@@ -1381,21 +1984,34 @@ async function renderAdminMembers() {
                 </td>
                 <td>${escapeHtml(m.department || 'General')}</td>
                 <td class="nowrap">${m.active_loans} active (${m.total_loans} total)</td>
-                <td class="nowrap">₹${Number(m.unpaid_fines || 0).toFixed(2)}</td>
+                <td class="nowrap">
+                  ${
+                    m.borrowing_blocked
+                      ? `<span class="status-badge status-overdue">₹${Number(m.unpaid_fines || 0).toFixed(2)} (Locked)</span>`
+                      : '₹0.00'
+                  }
+                </td>
                 <td>
                   <span class="status-badge ${m.status === 'active' ? 'status-available' : 'status-suspended'}">
                     ${escapeHtml(m.status)}
                   </span>
                 </td>
                 <td>
-                  <button
-                    type="button"
-                    class="btn ${m.status === 'active' ? 'btn-danger' : 'btn-sage'} btn-xs"
-                    data-toggle-member="${m.id}"
-                    data-next-status="${m.status === 'active' ? 'suspended' : 'active'}"
-                  >
-                    ${m.status === 'active' ? 'Suspend' : 'Activate'}
-                  </button>
+                  <div class="table-actions">
+                    ${
+                      m.borrowing_blocked
+                        ? '<button type="button" class="btn btn-brass btn-xs" data-goto-adm-payments>Settle Dues</button>'
+                        : ''
+                    }
+                    <button
+                      type="button"
+                      class="btn ${m.status === 'active' ? 'btn-danger' : 'btn-sage'} btn-xs"
+                      data-toggle-member="${m.id}"
+                      data-next-status="${m.status === 'active' ? 'suspended' : 'active'}"
+                    >
+                      ${m.status === 'active' ? 'Suspend' : 'Activate'}
+                    </button>
+                  </div>
                 </td>
               </tr>
             `
@@ -1417,6 +2033,14 @@ async function renderAdminMembers() {
     }, 220);
   });
 
+  container.querySelectorAll('[data-goto-adm-payments]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeTab = 'admin-payments';
+      renderSidebarNav();
+      loadActiveTab();
+    });
+  });
+
   container.querySelectorAll('[data-toggle-member]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {
@@ -1426,6 +2050,180 @@ async function renderAdminMembers() {
         });
         showToast(`Member account ${btn.dataset.nextStatus}.`, 'success');
         renderAdminMembers();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+}
+
+async function renderAdminPayments() {
+  const data = await api('/api/admin/payments');
+  state.adminPaymentsData = data;
+  const s = data.summary;
+
+  const gatewayBadge = `<span class="status-badge status-available">Razorpay Checkout Active</span>`;
+
+  const container = document.getElementById('view-content');
+  container.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Outstanding Dues</div>
+        <div class="kpi-value ${s.total_outstanding > 0 ? 'kpi-value-danger' : 'kpi-value-sage'}">₹${Number(s.total_outstanding).toFixed(2)}</div>
+        <div class="kpi-meta">Unpaid overdue fees across all members</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Members Borrowing-Locked</div>
+        <div class="kpi-value ${s.blocked_members_count > 0 ? 'kpi-value-danger' : 'kpi-value-sage'}">${s.blocked_members_count}</div>
+        <div class="kpi-meta">Blocked until dues are settled</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Collected</div>
+        <div class="kpi-value kpi-value-sage">₹${Number(s.total_collected).toFixed(2)}</div>
+        <div class="kpi-meta">${s.paid_transactions} paid settlement(s)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Payment Gateway</div>
+        <div style="margin-top:8px">${gatewayBadge}</div>
+        <div class="kpi-meta" style="margin-top:10px">Card, UPI, NetBanking &amp; Desk Cash (INR)</div>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Members with Unpaid Dues (${data.member_dues.length})</h3>
+      </div>
+      ${
+        data.member_dues.length === 0
+          ? '<div class="empty-state">All members are clear of overdue dues!</div>'
+          : `<div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Library Card</th>
+                    <th>Member</th>
+                    <th>Overdue Loans</th>
+                    <th>Total Due</th>
+                    <th>Borrowing</th>
+                    <th>Collect Payment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${data.member_dues
+                    .map(
+                      (m) => `
+                    <tr>
+                      <td><code>${escapeHtml(m.library_card_id)}</code></td>
+                      <td>
+                        <strong>${escapeHtml(m.full_name)}</strong>
+                        <div style="font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(m.email)}</div>
+                      </td>
+                      <td>
+                        ${m.due_loans
+                          .map(
+                            (l) =>
+                              `<div style="font-size:0.83rem">#${l.id}: ${escapeHtml(l.book_title)} (<strong>₹${Number(l.unpaid_due).toFixed(2)}</strong>)</div>`
+                          )
+                          .join('')}
+                      </td>
+                      <td><strong style="color:var(--crimson-700)">₹${Number(m.total_due).toFixed(2)}</strong></td>
+                      <td><span class="status-badge status-overdue">Locked</span></td>
+                      <td>
+                        <div class="table-actions">
+                          <button type="button" class="btn btn-primary btn-xs" data-adm-rzp-member="${m.id}">Razorpay (₹${Number(m.total_due).toFixed(2)})</button>
+                          <button type="button" class="btn btn-brass btn-xs" data-adm-cash-member="${m.id}" data-adm-cash-amount="${Number(m.total_due).toFixed(2)}">Desk Cash Paid</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Due Payment Transactions (${data.payments.length})</h3>
+      </div>
+      ${
+        data.payments.length === 0
+          ? '<div class="empty-state">No payment transactions recorded yet.</div>'
+          : `<div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Order / Ref ID</th>
+                    <th>Payment ID</th>
+                    <th>Gateway</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${data.payments
+                    .map(
+                      (p) => `
+                    <tr>
+                      <td>
+                        <strong>${escapeHtml(p.member_name)}</strong>
+                        <div style="font-size:0.8rem;color:var(--text-secondary)"><code>${escapeHtml(p.library_card_id)}</code></div>
+                      </td>
+                      <td><code>${escapeHtml(p.razorpay_order_id)}</code></td>
+                      <td><code>${escapeHtml(p.razorpay_payment_id || '—')}</code></td>
+                      <td>${escapeHtml(p.gateway)}</td>
+                      <td><strong>₹${Number(p.amount_inr).toFixed(2)}</strong></td>
+                      <td>
+                        <span class="status-badge ${
+                          p.status === 'paid'
+                            ? 'status-available'
+                            : p.status === 'failed'
+                            ? 'status-overdue'
+                            : 'status-neutral'
+                        }">${escapeHtml(p.status)}</span>
+                      </td>
+                      <td>${formatDateTime(p.paid_at || p.created_at)}</td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+      }
+    </section>
+  `;
+
+  container.querySelectorAll('[data-adm-rzp-member]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const member = data.member_dues.find((m) => m.id === Number(btn.dataset.admRzpMember));
+      if (!member) return;
+      openBookWormsCheckout({
+        amountInr: member.total_due,
+        memberName: member.full_name,
+        memberEmail: member.email,
+        cardId: member.library_card_id,
+        userId: member.id,
+        onSuccess: renderAdminPayments,
+      });
+    });
+  });
+
+  container.querySelectorAll('[data-adm-cash-member]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const amount = btn.dataset.admCashAmount;
+      if (!confirm(`Mark ₹${amount} in dues as paid via Desk Cash and unlock borrowing?`)) return;
+      try {
+        await api(`/api/admin/members/${btn.dataset.admCashMember}/mark-dues-paid`, {
+          method: 'POST',
+          body: '{}',
+        });
+        showToast('Member dues settled and borrowing unlocked.', 'success');
+        await renderAdminPayments();
       } catch (err) {
         showToast(err.message, 'error');
       }

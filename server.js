@@ -15,11 +15,11 @@ const MIME_TYPES = {
 };
 
 /**
- * Create the HTTP server and attach database & static file serving.
- * @param {{ dbPath?: string }} [options]
+ * Create the HTTP server and attach MySQL pool & static file serving.
+ * @param {{ dbConfig?: Record<string, any>, dbName?: string }} [options]
  */
-function createAppServer(options = {}) {
-  const db = initDatabase(options.dbPath);
+async function createAppServer(options = {}) {
+  const db = await initDatabase(options);
   const publicDir = path.join(__dirname, 'public');
 
   const server = http.createServer(async (req, res) => {
@@ -53,22 +53,23 @@ function createAppServer(options = {}) {
   });
 
   server.on('close', () => {
-    try {
-      db.close();
-    } catch {
-      // Ignore if already closed
-    }
+    db.end().catch(() => {});
   });
 
   return { server, db };
 }
 
 if (require.main === module) {
-  const PORT = Number(process.env.PORT) || 3000;
-  const HOST = process.env.HOST || '0.0.0.0';
-  const { server } = createAppServer();
-  server.listen(PORT, HOST, () => {
-    console.log(`BookWorms Library Management System running at http://${HOST}:${PORT}`);
+  (async () => {
+    const PORT = Number(process.env.PORT) || 3000;
+    const HOST = process.env.HOST || '0.0.0.0';
+    const { server } = await createAppServer();
+    server.listen(PORT, HOST, () => {
+      console.log(`BookWorms Library Management System running at http://${HOST}:${PORT}`);
+    });
+  })().catch((err) => {
+    console.error('Failed to start BookWorms server:', err.message);
+    process.exit(1);
   });
 }
 

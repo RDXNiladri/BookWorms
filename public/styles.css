@@ -1233,3 +1233,269 @@ tr:last-child td {
     padding: 14px 16px;
   }
 }
+
+/* Built-In Razorpay-Style Payment Checkout */
+.modal-dialog.modal-dialog-rzp {
+  max-width: 720px;
+}
+
+.rzp-shell {
+  display: grid;
+  grid-template-columns: 245px 1fr;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.rzp-sidebar {
+  background: linear-gradient(165deg, #072654 0%, #0d3a7a 100%);
+  color: #ffffff;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rzp-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rzp-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 1rem;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.rzp-merchant-name {
+  font-weight: 700;
+  font-size: 0.96rem;
+  line-height: 1.2;
+}
+
+.rzp-trusted-badge {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 128, 0.2);
+  color: #8df0be;
+  font-weight: 600;
+}
+
+.rzp-summary-card {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.rzp-summary-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.rzp-summary-amount {
+  font-size: 1.48rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.rzp-summary-user {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 6px;
+  word-break: break-word;
+}
+
+.rzp-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rzp-nav-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.rzp-nav-btn strong {
+  display: block;
+  font-size: 0.86rem;
+}
+
+.rzp-nav-btn span {
+  display: block;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 1px;
+}
+
+.rzp-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.rzp-nav-btn.active {
+  background: #ffffff;
+  color: #072654;
+}
+
+.rzp-nav-btn.active span {
+  color: #4f6485;
+}
+
+.rzp-main {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.rzp-panel-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #072654;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rzp-pay-btn {
+  background: #1b72e8;
+  color: #ffffff;
+  border: none;
+}
+
+.rzp-pay-btn:hover:not(:disabled) {
+  background: #145cc2;
+}
+
+.rzp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rzp-brand-mark {
+  font-weight: 700;
+  color: #072654;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 680px) {
+  .rzp-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .rzp-nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.checkout-upi-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.checkout-app-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--navy-900);
+  cursor: pointer;
+}
+
+.checkout-app-chip.active,
+.checkout-app-chip:hover {
+  background: #072654;
+  border-color: #072654;
+  color: #ffffff;
+}
+
+.checkout-processing,
+.checkout-receipt {
+  text-align: center;
+  padding: 26px 14px;
+}
+
+.checkout-spinner {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 14px;
+  border: 3.5px solid var(--bg-muted);
+  border-top-color: #1b72e8;
+  border-radius: 50%;
+  animation: checkout-spin 0.8s linear infinite;
+}
+
+@keyframes checkout-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.checkout-check-badge {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: rgba(44, 74, 62, 0.14);
+  color: var(--sage-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.checkout-receipt-grid {
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+  text-align: left;
+  font-size: 0.85rem;
+  display: grid;
+  gap: 8px;
+}
+
+.checkout-receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}

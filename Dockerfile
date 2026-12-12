@@ -8,6 +8,7 @@ RUN npm ci --omit=dev
 COPY server.js ./
 COPY src ./src
 COPY public ./public
+COPY scripts ./scripts
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
